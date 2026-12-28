@@ -38,6 +38,8 @@ func parseWebdav(h httpcaddyfile.Helper) (caddyhttp.MiddlewareHandler, error) {
 //
 //	webdav [<matcher>] {
 //	    root <path>
+//	    prefix <request-base-path>
+//	    atomic_uploads
 //	}
 func (wd *WebDAV) UnmarshalCaddyfile(d *caddyfile.Dispenser) error {
 	for d.Next() {
@@ -63,6 +65,11 @@ func (wd *WebDAV) UnmarshalCaddyfile(d *caddyfile.Dispenser) error {
 				}
 
 				wd.Prefix = d.Val()
+			case "atomic_uploads":
+				if d.NextArg() {
+					return d.ArgErr()
+				}
+				wd.AtomicUploads = true
 			default:
 				return d.Errf("unrecognized subdirective: %s", d.Val())
 			}

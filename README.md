@@ -25,6 +25,7 @@ Alternatively ou can clone and build and run like this:
 webdav [<matcher>] {
 	root <path>
 	prefix <request-base-path>
+	atomic_uploads
 }
 ```
 
@@ -58,6 +59,16 @@ The `prefix` directive is optional but has to be used if a webdav share is used 
 webdav /some/path/match/* {
 	root /path
 	prefix /some/path/match
+}
+```
+
+The `atomic_uploads` option makes uploads (`PUT`) atomic. By default, the target file is truncated and written to while the upload is in progress, so other readers may see a partially written file, and an aborted upload leaves a truncated file behind. With `atomic_uploads`, the upload is written to a temporary file named `.caddy-upload-*` in the target directory and renamed over the target only once the whole request body was received. Readers see either the old or the new file, and failed uploads leave any existing file untouched. The permissions of an existing file are preserved; however, as the file is replaced rather than rewritten, its owner becomes the user running Caddy and hard links to it are broken. Temporary files are hidden from WebDAV directory listings. If Caddy is killed during an upload, its temporary file may be left behind.
+
+```
+webdav /uploads/* {
+	root /srv
+	prefix /uploads
+	atomic_uploads
 }
 ```
 

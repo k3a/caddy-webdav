@@ -54,6 +54,14 @@ type WebDAV struct {
 	// Accepts placeholders.
 	Prefix string `json:"prefix,omitempty"`
 
+	// If true, uploaded files (PUT) are first written to a temporary
+	// file in the target directory and then atomically renamed over the
+	// target once the upload completed. Readers never observe partially
+	// written files, and failed or aborted uploads leave any existing
+	// file untouched. Temporary files are named `.caddy-upload-*` and
+	// are hidden from WebDAV directory listings.
+	AtomicUploads bool `json:"atomic_uploads,omitempty"`
+
 	lockSystem webdav.LockSystem
 	logger     *zap.Logger
 }
@@ -87,9 +95,21 @@ func (wd WebDAV) ServeHTTP(w http.ResponseWriter, r *http.Request, next caddyhtt
 	root := repl.ReplaceAll(wd.Root, ".")
 	prefix := repl.ReplaceAll(wd.Prefix, "")
 
+	var fileSystem webdav.FileSystem = webdav.Dir(root)
+	if wd.AtomicUploads {
+		fileSystem = atomicFS{webdav.Dir(root)}
+		if r.Method == http.MethodPut {
+			state := new(uploadState)
+			r = r.WithContext(withUploadState(r.Context(), state))
+			if r.Body != nil {
+				r.Body = trackingBody{ReadCloser: r.Body, state: state}
+			}
+		}
+	}
+
 	wdHandler := webdav.Handler{
 		Prefix:     prefix,
-		FileSystem: webdav.Dir(root),
+		FileSystem: fileSystem,
 		LockSystem: wd.lockSystem,
 		Logger: func(req *http.Request, err error) {
 			if err == nil {
